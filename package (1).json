@@ -1,0 +1,63 @@
+// SQLite database + schema. The whole database is a single file in /data,
+// so backing up = copying that file. No external database service needed.
+const Database = require("better-sqlite3");
+const path = require("path");
+const fs = require("fs");
+
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "data");
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+const db = new Database(path.join(DATA_DIR, "crm.db"));
+db.pragma("journal_mode = WAL");
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  name TEXT,
+  password_hash TEXT NOT NULL,
+  role TEXT DEFAULT 'member',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS organizations (
+  id TEXT PRIMARY KEY, name TEXT, industry TEXT, website TEXT,
+  phone TEXT, address TEXT, notes TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS contacts (
+  id TEXT PRIMARY KEY, name TEXT, title TEXT, org_id TEXT,
+  email TEXT, phone TEXT, notes TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS leads (
+  id TEXT PRIMARY KEY, name TEXT, company TEXT, email TEXT, phone TEXT,
+  source TEXT, status TEXT, value REAL, owner TEXT, notes TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS opportunities (
+  id TEXT PRIMARY KEY, title TEXT, org_id TEXT, contact_id TEXT, value REAL,
+  stage TEXT, close_date TEXT, owner TEXT, notes TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY, name TEXT, org_id TEXT, status TEXT, start_date TEXT,
+  due_date TEXT, owner TEXT, description TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY, title TEXT, due_date TEXT, done INTEGER DEFAULT 0,
+  related_type TEXT, related_id TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS invoices (
+  id TEXT PRIMARY KEY, number TEXT, org_id TEXT, project_id TEXT, amount REAL,
+  status TEXT, issue_date TEXT, due_date TEXT, notes TEXT, created_at TEXT
+);
+`);
+
+// Whitelisted, writable columns per table (id + created_at handled by the server).
+const COLUMNS = {
+  organizations: ["name", "industry", "website", "phone", "address", "notes"],
+  contacts: ["name", "title", "org_id", "email", "phone", "notes"],
+  leads: ["name", "company", "email", "phone", "source", "status", "value", "owner", "notes"],
+  opportunities: ["title", "org_id", "contact_id", "value", "stage", "close_date", "owner", "notes"],
+  projects: ["name", "org_id", "status", "start_date", "due_date", "owner", "description"],
+  tasks: ["title", "due_date", "done", "related_type", "related_id"],
+  invoices: ["number", "org_id", "project_id", "amount", "status", "issue_date", "due_date", "notes"],
+};
+
+module.exports = { db, COLUMNS };

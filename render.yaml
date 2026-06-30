@@ -1,0 +1,14 @@
+# Copy this file to ".env" and fill in real values before deploying.
+
+# Port the app listens on (your reverse proxy points here).
+PORT=4000
+
+# REQUIRED in production: a long random string used to sign login sessions.
+# Generate one with:  node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+JWT_SECRET=
+
+# Set to "production" when deployed (enables secure cookies).
+NODE_ENV=production
+
+# Optional: where the SQLite database file lives. Defaults to ./data
+# DATA_DIR=/var/lib/crm

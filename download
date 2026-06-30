@@ -1,0 +1,58 @@
+// One generic set of list/create/update/delete endpoints, reused for every
+// entity. Only whitelisted columns from db.js can be written.
+const express = require("express");
+const { randomUUID } = require("crypto");
+const { db, COLUMNS } = require("./db");
+
+function pick(body, cols) {
+  const out = {};
+  for (const c of cols) {
+    if (!(c in body)) continue;
+    let v = body[c];
+    if (typeof v === "boolean") v = v ? 1 : 0;
+    if (v === "") v = null;
+    out[c] = v;
+  }
+  return out;
+}
+
+function crudRouter(table) {
+  const cols = COLUMNS[table];
+  const router = express.Router();
+
+  router.get("/", (req, res) => {
+    res.json(db.prepare(`SELECT * FROM ${table} ORDER BY created_at DESC`).all());
+  });
+
+  router.post("/", (req, res) => {
+    const id = randomUUID();
+    const data = pick(req.body, cols);
+    const keys = ["id", ...Object.keys(data), "created_at"];
+    const vals = [id, ...Object.values(data), new Date().toISOString()];
+    db.prepare(
+      `INSERT INTO ${table} (${keys.join(",")}) VALUES (${keys.map(() => "?").join(",")})`
+    ).run(...vals);
+    res.json(db.prepare(`SELECT * FROM ${table} WHERE id=?`).get(id));
+  });
+
+  router.put("/:id", (req, res) => {
+    const data = pick(req.body, cols);
+    const keys = Object.keys(data);
+    if (keys.length) {
+      db.prepare(`UPDATE ${table} SET ${keys.map((k) => `${k}=?`).join(",")} WHERE id=?`)
+        .run(...Object.values(data), req.params.id);
+    }
+    const row = db.prepare(`SELECT * FROM ${table} WHERE id=?`).get(req.params.id);
+    if (!row) return res.status(404).json({ error: "Not found." });
+    res.json(row);
+  });
+
+  router.delete("/:id", (req, res) => {
+    db.prepare(`DELETE FROM ${table} WHERE id=?`).run(req.params.id);
+    res.json({ ok: true });
+  });
+
+  return router;
+}
+
+module.exports = { crudRouter };
